@@ -24,12 +24,12 @@ def run_once() -> dict[str, bool]:
 @router.post("/transfer/torrent/{torrent_id}")
 def transfer_torrent_now(torrent_id: int) -> dict[str, bool | str]:
     result = worker.run_torrent_now(torrent_id)
+    # The worker's text can carry an exception message or a filesystem path, so it is logged rather than returned;
+    # the client gets a fixed string either way (this is what keeps CodeQL's stack-trace-exposure closed).
+    logger.info("Transfer request for torrent %s: ok=%s %s", torrent_id, result.get("ok"), result.get("message"))
     if not result.get("ok"):
-        # Keep the worker's text (which can carry an exception message or a filesystem path) in the log, not in the
-        # HTTP response: the client only needs to know the transfer failed.
-        logger.warning("Transfer request for torrent %s failed: %s", torrent_id, result.get("message"))
         raise HTTPException(status_code=400, detail="Transfer failed")
-    return {"ok": True, "message": str(result.get("message") or "Transfer completed")}
+    return {"ok": True, "message": "Transfer completed"}
 
 
 @router.get("/logs", response_model=list[MoveLogOut])
