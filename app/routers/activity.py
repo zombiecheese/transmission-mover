@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session
 
@@ -7,6 +9,8 @@ from app import crud
 from app.db import get_session
 from app.runtime import worker
 from app.schemas import MoveLogOut, TransferProgressOut
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api", tags=["activity"])
 
@@ -21,7 +25,10 @@ def run_once() -> dict[str, bool]:
 def transfer_torrent_now(torrent_id: int) -> dict[str, bool | str]:
     result = worker.run_torrent_now(torrent_id)
     if not result.get("ok"):
-        raise HTTPException(status_code=400, detail=result.get("message") or "Transfer failed")
+        # Keep the worker's text (which can carry an exception message or a filesystem path) in the log, not in the
+        # HTTP response: the client only needs to know the transfer failed.
+        logger.warning("Transfer request for torrent %s failed: %s", torrent_id, result.get("message"))
+        raise HTTPException(status_code=400, detail="Transfer failed")
     return {"ok": True, "message": str(result.get("message") or "Transfer completed")}
 
 
